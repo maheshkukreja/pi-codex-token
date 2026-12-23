@@ -49,6 +49,12 @@ const DONE = { type: "done", reason: "stop", message: { timestamp: 0 } } as unkn
 const errorEvent = (errorMessage: string) =>
   ({ type: "error", reason: "error", error: { errorMessage } }) as unknown as AssistantMessageEvent;
 
+// Category text must LEAD (it's the machine-matchable contract); the backend's own reason follows.
+function expectAuthMessage(ev: AssistantMessageEvent, category: keyof typeof AUTH_FAILURE_MESSAGE, original: string) {
+  const msg = (ev as { error: { errorMessage: string } }).error.errorMessage;
+  expect(msg).toBe(`${AUTH_FAILURE_MESSAGE[category]} Backend said: ${original}`);
+}
+
 async function collect(stream: AsyncIterable<AssistantMessageEvent>): Promise<AssistantMessageEvent[]> {
   const out: AssistantMessageEvent[] = [];
   for await (const ev of stream) out.push(ev);
@@ -103,9 +109,7 @@ describe("streamCodexPat (default deps)", () => {
       process.env,
       undefined,
     );
-    expect((ev as { error: { errorMessage: string } }).error.errorMessage).toBe(
-      AUTH_FAILURE_MESSAGE[AUTH_CATEGORY.accessDenied],
-    );
+    expectAuthMessage(ev, AUTH_CATEGORY.accessDenied, "OpenAI API error (401): bad token");
   });
 
   it("surfaces the invalid-credential message when whoami rejects the PAT", async () => {
@@ -114,9 +118,7 @@ describe("streamCodexPat (default deps)", () => {
       () => gen([errorEvent("OpenAI API error (403): nope")]) as never,
     );
     const ev = (await collect(streamCodexPat(MODEL, CONTEXT, {})))[0]!;
-    expect((ev as { error: { errorMessage: string } }).error.errorMessage).toBe(
-      AUTH_FAILURE_MESSAGE[AUTH_CATEGORY.invalid],
-    );
+    expectAuthMessage(ev, AUTH_CATEGORY.invalid, "OpenAI API error (403): nope");
   });
 
   it("propagates a caller-cancel during classification as reason 'aborted'", async () => {
@@ -222,8 +224,6 @@ describe("streamCodexPat (explicit deps)", () => {
     ))[0]!;
     expect(classifyAuthFailureImpl).toHaveBeenCalledOnce();
     expect(vi.mocked(classifyAuthFailure)).not.toHaveBeenCalled();
-    expect((ev as { error: { errorMessage: string } }).error.errorMessage).toBe(
-      AUTH_FAILURE_MESSAGE[AUTH_CATEGORY.undetermined],
-    );
+    expectAuthMessage(ev, AUTH_CATEGORY.undetermined, "OpenAI API error (401): bad token");
   });
 });
