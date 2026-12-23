@@ -7,8 +7,8 @@ where the risky parts are, and the conventions to keep. (Also useful to humans.)
 
 A [pi](https://github.com/earendil-works/pi) extension that registers a **`codex-token`**
 provider. It lets pi talk to the **OpenAI Codex backend** (`chatgpt.com/backend-api/codex`)
-using model **`gpt-5.5`**, authenticated with an opaque **personal access token (PAT,
-`at-…`)** instead of an interactive ChatGPT OAuth login. Target use: headless/CI.
+using the account's discovered models, authenticated with an opaque **personal access
+token (PAT, `at-…`)** instead of an interactive ChatGPT OAuth login. Target use: headless/CI.
 
 ## Why it has to be a custom provider (the core problem)
 
@@ -34,18 +34,25 @@ originator: pi
 Content-Type: application/json
 Accept: text/event-stream
 
-{ "model":"gpt-5.5", "input":[{user…}], "stream":true, "store":false,
+{ "model":"gpt-6.1-sol", "input":[{user…}], "stream":true, "store":false,
   "reasoning":{"effort":…}, "instructions":"…" }
 ```
 
-Two backend gates that pi's generic provider does NOT satisfy out of the box:
+Backend gates that pi's generic provider does NOT satisfy out of the box:
 1. **Top-level `instructions` is required.** pi's `convertResponsesMessages` instead
    inlines the system prompt as a `developer` turn inside `input` → backend returns
    `400 {"detail":"Instructions are required"}`. We fix this in `onPayload`.
 2. **`store:false` / `stream:true`** are required (pi already sets these; we re-assert).
+3. **`reasoning.effort` must be one the model supports** (`/models`
+   `supported_reasoning_levels`; never `none`). With no thinking level, pi sends
+   `thinkingLevelMap.off ?? "none"` → `403 reasoning_effort_not_allowed`. Each registered
+   model carries a `thinkingLevelMap` (`codexThinkingLevelMap` in `models.ts`): `off` →
+   the model's `default_reasoning_level`, unsupported levels → `null` (pi hides/clamps them).
 
-Model gate: only **`gpt-5.5`** is accepted on a ChatGPT account. `gpt-5.1` /
-`gpt-5.1-codex` return `400 "model is not supported … with a ChatGPT account."`
+Model gate: the backend allowlists models per ChatGPT account (discovered via `/models`;
+fallback `gpt-6.1-sol`). Newer models also need a recent `/models` `client_version`: if
+one is missing, bump `DEFAULT_CODEX_CLIENT_VERSION`. Retired or unsupported ids return 400
+(`model_not_found` / `model is not supported … with a ChatGPT account`).
 
 Account-id: fetched from the codex **whoami** endpoint
 (`GET https://auth.openai.com/api/accounts/v1/user-auth-credential/whoami`,
@@ -72,7 +79,7 @@ backend drift is a one-file edit, not a hunt.
 | `codex-envelope.ts` | `makeOnPayload()` (the body transform) + `buildHeaders(pat, accountId)`. **THE volatile bit.** | **HIGH** — edit here when the backend drifts |
 | `auth.ts` | `resolveCredentials` (PAT precedence + `sk-` rejection), `patFromEnv`, `resolveAccountId` (override → SHA-256(PAT) cache → whoami → dev auth.json), `PatAuthError`, `is401`. Pure, provider-agnostic. | MEDIUM |
 | `discover-models.ts` | `discoverModels(pat)` — live `/models` fetch + `CODEX_MODELS` override + `FALLBACK_MODELS` degrade. Never throws. | MEDIUM |
-| `models.ts` | `FALLBACK_MODELS` — the static `gpt-5.5` list used only when discovery is unavailable. | LOW |
+| `models.ts` | `FALLBACK_MODELS` — the static `gpt-6.1-sol` list used only when discovery is unavailable. | LOW |
 | `pricing.ts` | `costForModel(id)` — looks up the canonical `cost` from pi's own registry via `getModel(provider, id)`. **No rate numbers live in this repo.** | LOW |
 | `provider.ts` | `streamCodexPat` — composes auth + envelope + the reused `streamSimpleOpenAIResponses`. Thin. | LOW |
 | `index.ts` | The async `ExtensionFactory` default export + `registrationModels()` — `pi.registerProvider(...)`. Thin wiring only. | LOW |
@@ -154,7 +161,7 @@ used does **not** work headless — a worker only has the PAT, no `~/.codex/auth
 - **No build step.** pi loads `src/index.ts` (TypeScript) directly; `type: "module"`.
 - **`@earendil-works/pi-{ai,coding-agent}` are `peerDependencies` (range `"*"`, the pi
   convention), not `dependencies`.** They are also pinned `devDependencies` (a concrete
-  `1.0.x` range) so local typecheck/test resolve a known-good host, but they must
+  `1.x` range) so local typecheck/test resolve a known-good host, but they must
   **never** move to `dependencies` — a bundled second copy would create a divergent
   pi-ai instance and the `Model`/`Context`/stream types would stop being interchangeable
   with what the host passes in. The real compatibility guard is **not** the npm range —
