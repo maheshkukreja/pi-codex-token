@@ -44,6 +44,8 @@ const CONTEXT = normalizeContext({ systemPrompt: "You are terse.", messages: [] 
 async function* gen(events: Partial<AssistantMessageEvent>[]) {
   for (const e of events) yield e as AssistantMessageEvent;
 }
+// Real inner streams always carry `message` (pi stamps durationMs on it).
+const DONE = { type: "done", reason: "stop", message: { timestamp: 0 } } as unknown as AssistantMessageEvent;
 const errorEvent = (errorMessage: string) =>
   ({ type: "error", reason: "error", error: { errorMessage } }) as unknown as AssistantMessageEvent;
 
@@ -59,7 +61,7 @@ beforeEach(() => {
   vi.mocked(resolveAccountId).mockResolvedValue("acct-uuid");
   vi.mocked(classifyAuthFailure).mockResolvedValue(AUTH_CATEGORY.invalid);
   vi.mocked(streamSimpleOpenAIResponses).mockImplementation(
-    () => gen([{ type: "done", reason: "stop" }]) as never,
+    () => gen([DONE]) as never,
   );
 });
 
@@ -184,7 +186,7 @@ describe("streamCodexPat (explicit deps)", () => {
   it("uses injected streamImpl/resolvers/fetchImpl over the defaults", async () => {
     const streamImpl = vi.fn(
       (..._args: Parameters<typeof streamSimpleOpenAIResponses>) =>
-        gen([{ type: "done", reason: "stop" }]) as never,
+        gen([DONE]) as never,
     );
     const resolveCredentialsImpl = vi.fn(async () => ({ pat: "at-inj", source: "pi-config" as const }));
     const resolveAccountIdImpl = vi.fn(async () => "inj-acct");
