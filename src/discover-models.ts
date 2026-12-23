@@ -11,7 +11,7 @@
  * Precedence:
  *   1. CODEX_MODELS env override (comma-separated ids) — no network
  *   2. live GET {codexBaseUrl}/models?client_version=… → visible, api-supported models
- *   3. FALLBACK_MODELS ([gpt-5.5]) on any failure / empty result
+ *   3. FALLBACK_MODELS ([gpt-6.1-sol]) on any failure / empty result
  *
  * Discovery never throws — it always degrades to FALLBACK_MODELS so registration can't break.
  */

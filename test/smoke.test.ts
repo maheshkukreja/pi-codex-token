@@ -9,7 +9,13 @@
  * skipped otherwise. The gate uses the SAME precedence list as resolveCredentials so the
  * test runs whenever a PAT is available under any accepted name.
  */
-import { normalizeContext, type Api, type AssistantMessageEvent, type Model } from "@earendil-works/pi-ai";
+import {
+  normalizeContext,
+  type Api,
+  type AssistantMessageEvent,
+  type Model,
+  type ThinkingLevel,
+} from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
 import { API_ID, DEFAULT_CODEX_BASE_URL, PAT_ENV_VARS } from "../src/config.js";
 import { discoverModels } from "../src/discover-models.js";
@@ -17,15 +23,18 @@ import { FALLBACK_MODELS } from "../src/models.js";
 import { streamCodexPat } from "../src/provider.js";
 
 const PAT = PAT_ENV_VARS.map((k) => process.env[k]).find(Boolean);
+const FALLBACK_ID = FALLBACK_MODELS[0]!.id;
 
 describe("live codex backend", () => {
-  it.skipIf(!PAT)(
-    "streams a real response from gpt-5.5",
-    async () => {
-      // Live discovery should reach the account's models and include gpt-5.5.
-      const discovered = await discoverModels(PAT!);
-      expect(discovered.map((m) => m.id)).toContain("gpt-5.5");
+  it.skipIf(!PAT)("discovery reaches the account's models and includes the fallback", async () => {
+    const discovered = await discoverModels(PAT!);
+    expect(discovered.map((m) => m.id)).toContain(FALLBACK_ID);
+  });
 
+  // No thinking level: pi sends effort "none", which codex rejects unless makeOnPayload drops it.
+  it.skipIf(!PAT).each([undefined, "high"] as (ThinkingLevel | undefined)[])(
+    `streams a real response from the fallback model (reasoning=%s)`,
+    async (reasoning) => {
       const model: Model<Api> = {
         ...FALLBACK_MODELS[0]!,
         api: API_ID,
@@ -37,7 +46,7 @@ describe("live codex backend", () => {
         messages: [{ role: "user", content: "Reply with exactly: SMOKE_OK", timestamp: Date.now() }],
       });
 
-      const stream = streamCodexPat(model, context, { apiKey: PAT });
+      const stream = streamCodexPat(model, context, { apiKey: PAT, reasoning });
 
       let text = "";
       let terminal: AssistantMessageEvent | undefined;
