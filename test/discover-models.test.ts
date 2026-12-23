@@ -1,3 +1,4 @@
+import { costForModel } from "../src/pricing.js";
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CODEX_CLIENT_VERSION, DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS } from "../src/config.js";
 import { discoverModels } from "../src/discover-models.js";
@@ -37,7 +38,8 @@ describe("discoverModels — live /models", () => {
                 display_name: "GPT-5.5",
                 context_window: 272000,
                 input_modalities: ["text", "image", "video"],
-                supported_reasoning_levels: [{ effort: "low" }, { effort: "high" }],
+                supported_reasoning_levels: [{ effort: "low" }, { effort: "high" }, { effort: "ultra" }],
+                default_reasoning_level: "low",
                 visibility: "list",
                 supported_in_api: true,
               },
@@ -61,7 +63,9 @@ describe("discoverModels — live /models", () => {
       reasoning: true,
       contextWindow: 272000,
       maxTokens: DEFAULT_MAX_TOKENS,
-      cost: { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 }, // sourced from pi's registry
+      cost: costForModel("gpt-5.5"), // sourced from pi's registry
+      // unsupported pi levels → null; off → the model's default (codex rejects "none")
+      thinkingLevelMap: { off: "low", minimal: null, low: "low", medium: null, high: "high", xhigh: null, max: null },
     });
 
     const bare = models[1]!;
@@ -69,6 +73,7 @@ describe("discoverModels — live /models", () => {
       name: "bare", // falls back to slug
       input: ["text"], // no modalities → text
       reasoning: false, // no reasoning levels
+      thinkingLevelMap: { off: null }, // no default → pi omits reasoning
       contextWindow: DEFAULT_CONTEXT_WINDOW, // no context_window
     });
 
