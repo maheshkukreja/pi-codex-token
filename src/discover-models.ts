@@ -11,7 +11,7 @@
  * Precedence:
  *   1. CODEX_MODELS env override (comma-separated ids) — no network
  *   2. live GET {codexBaseUrl}/models?client_version=… → visible, api-supported models
- *   3. FALLBACK_MODELS ([gpt-5.5]) on any failure / empty result
+ *   3. FALLBACK_MODELS ([gpt-6.1-sol]) on any failure / empty result
  *
  * Discovery never throws — it always degrades to FALLBACK_MODELS so registration can't break.
  */
@@ -27,7 +27,7 @@ import {
   httpTimeoutMs,
   modelsUrl,
 } from "./config.js";
-import { FALLBACK_MODELS, type ChatModelConfig } from "./models.js";
+import { FALLBACK_MODELS, codexThinkingLevelMap, type ChatModelConfig } from "./models.js";
 import { costForModel } from "./pricing.js";
 
 /** The subset of the codex `/models` per-entry shape we consume. */
@@ -37,6 +37,7 @@ interface RawCodexModel {
   context_window?: number;
   input_modalities?: string[];
   supported_reasoning_levels?: unknown[];
+  default_reasoning_level?: string;
   visibility?: string;
   supported_in_api?: boolean;
 }
@@ -48,6 +49,8 @@ function baseConfig(id: string, env: NodeJS.ProcessEnv): ChatModelConfig {
     api: API_ID,
     baseUrl: codexBaseUrl(env),
     reasoning: true,
+    // Unknown model (CODEX_MODELS override): offer only the efforts every codex model takes.
+    thinkingLevelMap: codexThinkingLevelMap(["low", "medium", "high"]),
     input: ["text"],
     cost: costForModel(id),
     contextWindow: DEFAULT_CONTEXT_WINDOW,
@@ -64,11 +67,21 @@ function toConfig(raw: RawCodexModel, env: NodeJS.ProcessEnv): ChatModelConfig |
   const modalities = Array.isArray(raw.input_modalities)
     ? raw.input_modalities.filter((m): m is "text" | "image" => m === "text" || m === "image")
     : [];
+  // Entries are `{ effort, description }` objects; keep the effort strings.
+  const efforts = Array.isArray(raw.supported_reasoning_levels)
+    ? raw.supported_reasoning_levels
+        .map((l) => (l as { effort?: unknown } | null)?.effort)
+        .filter((e): e is string => typeof e === "string")
+    : [];
   const name = typeof raw.display_name === "string" && raw.display_name.trim() ? raw.display_name.trim() : id;
   return {
     ...baseConfig(id, env),
     name,
-    reasoning: Array.isArray(raw.supported_reasoning_levels) && raw.supported_reasoning_levels.length > 0,
+    reasoning: efforts.length > 0,
+    thinkingLevelMap: codexThinkingLevelMap(
+      efforts,
+      typeof raw.default_reasoning_level === "string" ? raw.default_reasoning_level : undefined,
+    ),
     input: modalities.length ? modalities : ["text"],
     contextWindow: typeof raw.context_window === "number" ? raw.context_window : DEFAULT_CONTEXT_WINDOW,
   };

@@ -109,7 +109,8 @@ export function streamCodexPat(
         // message. (A caller-cancel mid-classify throws AbortError → caught below as `aborted`.)
         if (ev.type === "error" && is401(ev.error.errorMessage)) {
           const category = await classifyAuthFailureImpl(pat, fetchImpl, process.env, options?.signal);
-          ev.error.errorMessage = AUTH_FAILURE_MESSAGE[category];
+          // Category text leads (machine-matchable); keep the backend's reason after it.
+          ev.error.errorMessage = `${AUTH_FAILURE_MESSAGE[category]} Backend said: ${ev.error.errorMessage}`;
         }
         stream.push(ev);
       }

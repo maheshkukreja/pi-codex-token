@@ -12,7 +12,7 @@
  *   Content-Type: application/json
  *   Accept: text/event-stream
  *
- *   { "model":"gpt-5.5", "input":[{user…}], "stream":true, "store":false,
+ *   { "model":"gpt-6.1-sol", "input":[{user…}], "stream":true, "store":false,
  *     "reasoning":{"effort":…}, "instructions":"…" }
  *
  * The body-delta vs what pi's generic openai-responses provider emits: codex

@@ -1,6 +1,6 @@
 /**
  * pi extension: register the `codex-token` provider so pi can use OpenAI Codex models
- * (e.g. gpt-5.5) authenticated with an opaque personal access token (PAT),
+ * (e.g. gpt-6.1-sol) authenticated with an opaque personal access token (PAT),
  * non-interactively.
  *
  * Thin wiring only — all logic lives in the src/ modules (see AGENTS.md):

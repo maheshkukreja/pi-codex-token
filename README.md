@@ -1,7 +1,7 @@
 # pi-codex-token
 
 A [pi](https://github.com/earendil-works/pi) provider extension that registers a
-`codex-token` provider so pi can use **`gpt-5.5` on the OpenAI Codex backend**
+`codex-token` provider so pi can use **OpenAI Codex models on the Codex backend**
 (`chatgpt.com/backend-api/codex`), authenticated **non-interactively with a Codex
 personal/enterprise access token (PAT)**.
 
@@ -30,7 +30,7 @@ This is a no-build, single-file-style pi extension. Run it straight from a clone
 
 ```bash
 npm install                 # installs dev deps + the pi host packages (peer deps)
-pi -e . --provider codex-token --model gpt-5.5 -p "Reply with exactly: SPIKE_OK"
+pi -e . --provider codex-token --model gpt-6.1-sol -p "Reply with exactly: SPIKE_OK"
 ```
 
 `pi` resolves the extension's `@earendil-works/pi-*` imports from its own install at
@@ -58,7 +58,7 @@ environment where pi runs (a worker image, CI runner, server) and configure it v
    ```
 
 3. **Select the provider/model** — either per invocation
-   (`pi --provider codex-token --model gpt-5.5 …`) or via pi's default provider/model config.
+   (`pi --provider codex-token --model gpt-6.1-sol …`) or via pi's default provider/model config.
 
 At startup pi loads the extension, the async factory discovers the account's models with
 the PAT, and the `codex-token` provider is ready. Pin a tag/SHA (not a moving branch) for a
@@ -96,13 +96,19 @@ to mint a new PAT.
 The provider **discovers the account's available models** at registration by calling the
 codex `/models` endpoint with the PAT, and registers the ones the account exposes
 (`visibility: list`, API-supported). No PAT at registration, a `/models` error, or an
-empty result falls back to a static `gpt-5.5` entry.
+empty result falls back to a static `gpt-6.1-sol` entry.
 
-- Set **`CODEX_MODELS`** (comma-separated ids, e.g. `gpt-5.5,gpt-5.4`) to skip discovery
+- Set **`CODEX_MODELS`** (comma-separated ids, e.g. `gpt-6.1-sol,gpt-6.2-sol`) to skip discovery
   and pin an explicit list.
 - `contextWindow` comes from `/models`; **`maxTokens` is a default** (not returned by the
   endpoint) and is unverified. The static fallback declares `input: ["text"]` (the proven
   path); discovered entries use the modalities the backend reports.
+- **Reasoning:** pi only offers the efforts each model supports; with no thinking level
+  the model's default effort is used (codex has no "off").
+- **Pricing** comes from the host pi's registry; pi < 1.11 has no gpt-6 prices (reports $0).
+- Some listed models are gated per account (e.g. `*-cyber`); the backend's reason is
+  included in the error.
+- **Requires pi >= 0.80.**
 
 ## Config knobs (env)
 

@@ -49,7 +49,7 @@ export const AUTH_FAILURE_MESSAGE: Record<AuthCategory, string> = {
     `~/.pi/agent/codex-token-accountid.json.`,
   [AUTH_CATEGORY.accessDenied]:
     `[${AUTH_CATEGORY.accessDenied}] Codex access denied: the credential is valid but this ` +
-    `account is not authorized to run Codex (gpt-5.5). Minting a new token will NOT help — an ` +
+    `account is not authorized to run Codex. Minting a new token will NOT help — an ` +
     `admin must grant this workspace/account Codex access, or the OpenAI access policy must be ` +
     `updated. See https://developers.openai.com/codex/enterprise/access-tokens.`,
   [AUTH_CATEGORY.undetermined]:
