@@ -1,10 +1,14 @@
+import { getModel } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it, vi } from "vitest";
 import { type ModelLookup, costForModel } from "../src/pricing.js";
 
 describe("costForModel", () => {
-  it("reads the canonical cost from pi's real registry (gpt-5.5)", () => {
-    // Sourced from pi-ai, not hardcoded in the plugin — pinned host => deterministic.
-    expect(costForModel("gpt-5.5")).toEqual({ input: 5, output: 30, cacheRead: 0.5, cacheWrite: 0 });
+  it("returns pi's registry cost, incl. long-context tiers, as a copy", () => {
+    const registryCost = getModel("openai-codex" as never, "gpt-6.1-sol" as never).cost;
+    const cost = costForModel("gpt-6.1-sol");
+    expect(cost).toEqual(registryCost);
+    expect(cost.tiers?.length).toBeGreaterThan(0);
+    expect(cost).not.toBe(registryCost);
   });
 
   it("returns zero cost for an id pi's registry doesn't know", () => {

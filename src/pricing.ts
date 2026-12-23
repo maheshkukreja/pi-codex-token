@@ -46,14 +46,8 @@ const PRICE_PROVIDER_KEYS = ["openai-codex", "openai", "azure-openai-responses"]
 export function costForModel(id: string, lookup: ModelLookup = registryLookup): Cost {
   for (const provider of PRICE_PROVIDER_KEYS) {
     const cost = lookup(provider, id)?.cost;
-    if (cost) {
-      return {
-        input: cost.input,
-        output: cost.output,
-        cacheRead: cost.cacheRead,
-        cacheWrite: cost.cacheWrite,
-      };
-    }
+    // Clone (incl. tiers) so callers can't mutate pi's registry.
+    if (cost) return structuredClone(cost);
   }
   return { ...ZERO_COST };
 }
